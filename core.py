@@ -223,7 +223,20 @@ def greedy_select(items, capacity):
     Return (chosen_ids, total_value, total_weight), chosen_ids in the order taken.
     Target: O(n log n).
     """
-    raise NotImplementedError("Part 4: greedy_select")
+    # Sort by ratio, highest first. merge_sort puts the smallest key first, so
+    # the key is the NEGATIVE ratio. It is stable, so equal ratios keep their order.
+    by_ratio = merge_sort(items, key=lambda item: -item["value"] / item["weight"])
+
+    chosen_ids = []
+    total_value = 0
+    total_weight = 0
+    for item in by_ratio:
+        # Take the item only if it still fits; otherwise skip it and keep looking.
+        if total_weight + item["weight"] <= capacity:
+            chosen_ids.append(item["id"])
+            total_value += item["value"]
+            total_weight += item["weight"]
+    return chosen_ids, total_value, total_weight
 
 
 # =====================================================================
@@ -241,7 +254,34 @@ def dp_select(items, capacity):
     Return (chosen_ids, total_value, total_weight). chosen_ids in the same order
     as the items list. Target: O(n * capacity) time.
     """
-    raise NotImplementedError("Part 5: dp_select")
+    n = len(items)
+
+    # best[i][c] = best value using only the first i items with capacity c.
+    # Row 0 (no items) is all zeros.
+    best = [[0] * (capacity + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        weight = items[i - 1]["weight"]
+        value = items[i - 1]["value"]
+        for c in range(capacity + 1):
+            best[i][c] = best[i - 1][c]                    # skip item i
+            if weight <= c:
+                take = best[i - 1][c - weight] + value     # take item i
+                if take > best[i][c]:
+                    best[i][c] = take
+
+    # Walk back from best[n][capacity]: if the value changed between row i-1 and
+    # row i, item i must have been taken, so give its weight back and continue.
+    chosen_ids = []
+    total_weight = 0
+    c = capacity
+    for i in range(n, 0, -1):
+        if best[i][c] != best[i - 1][c]:
+            item = items[i - 1]
+            chosen_ids.append(item["id"])
+            total_weight += item["weight"]
+            c -= item["weight"]
+    chosen_ids.reverse()  # collected last-to-first; return in the items' order
+    return chosen_ids, best[n][capacity], total_weight
 
 
 # =====================================================================
@@ -257,7 +297,23 @@ def bfs_reachable(graph, start, blocked_edge=None):
     Return a dict  node -> number of hops from start  for every reachable node
     (start itself has 0). Use collections.deque as the queue. Target: O(V + E).
     """
-    raise NotImplementedError("Part 6: bfs_reachable")
+    # Store the blocked edge in both directions so one set lookup covers each.
+    blocked = set()
+    if blocked_edge is not None:
+        u, v = blocked_edge
+        blocked = {(u, v), (v, u)}
+
+    hops = {start: 0}          # also serves as the "visited" set
+    queue = deque([start])
+    while queue:
+        node = queue.popleft()
+        for neighbor, _weight in graph.get(node, []):
+            if (node, neighbor) in blocked or neighbor in hops:
+                continue
+            # First time we reach a node in BFS is by the fewest hops.
+            hops[neighbor] = hops[node] + 1
+            queue.append(neighbor)
+    return hops
 
 
 def dijkstra(graph, start):
@@ -268,7 +324,24 @@ def dijkstra(graph, start):
       prev[node] : the node just before it on that path (prev[start] = None)
     Only reachable nodes appear in dist and prev. Target: O((V + E) log V).
     """
-    raise NotImplementedError("Part 6: dijkstra")
+    dist = {start: 0}
+    prev = {start: None}
+    done = set()               # nodes whose shortest distance is final
+    heap = MinHeap()
+    heap.push(0, start)
+    while len(heap) > 0:
+        d, node = heap.pop()
+        if node in done:
+            continue           # stale entry: a shorter path was already found
+        done.add(node)
+        for neighbor, weight in graph.get(node, []):
+            new_dist = d + weight
+            # Relax the edge: keep the new path only if it is shorter.
+            if neighbor not in dist or new_dist < dist[neighbor]:
+                dist[neighbor] = new_dist
+                prev[neighbor] = node
+                heap.push(new_dist, neighbor)
+    return dist, prev
 
 
 def path_to(prev, target):
@@ -293,7 +366,34 @@ def mst_kruskal(nodes, edges):
     in different components. Return (tree_edges, total_cost), tree_edges as
     (u, v, cost) in the order added. Target: O(E log E).
     """
-    raise NotImplementedError("Part 6: mst_kruskal")
+    # Union-find: every node starts as the root of its own component.
+    parent = {node: node for node in nodes}
+    size = {node: 1 for node in nodes}
+
+    def find_root(node):
+        """Return the root of node's component, flattening the path on the way."""
+        root = node
+        while parent[root] != root:
+            root = parent[root]
+        while parent[node] != root:    # path compression
+            parent[node], node = root, parent[node]
+        return root
+
+    tree_edges = []
+    total_cost = 0
+    for u, v, cost in merge_sort(edges, key=lambda edge: edge[2]):
+        root_u = find_root(u)
+        root_v = find_root(v)
+        if root_u == root_v:
+            continue                   # same component: this edge would make a cycle
+        # Union by size: hang the smaller component under the larger one.
+        if size[root_u] < size[root_v]:
+            root_u, root_v = root_v, root_u
+        parent[root_v] = root_u
+        size[root_u] += size[root_v]
+        tree_edges.append((u, v, cost))
+        total_cost += cost
+    return tree_edges, total_cost
 
 
 # =====================================================================
@@ -362,7 +462,19 @@ def tour_brute_force(start, stops, dist):
     (do not repeat start at the end). If stops is empty return ([start], 0).
     Target: O(n!) - only for about 9 stops or fewer.
     """
-    raise NotImplementedError("Part 8: tour_brute_force")
+    if not stops:
+        return [start], 0
+
+    best_order = None
+    best_cost = None
+    # Try every possible order of the stops and remember the cheapest tour.
+    for perm in permutations(stops):
+        order = [start] + list(perm)
+        cost = tour_cost(order, dist)
+        if best_cost is None or cost < best_cost:
+            best_order = order
+            best_cost = cost
+    return best_order, best_cost
 
 
 def tour_heuristic(start, stops, dist):
@@ -374,7 +486,35 @@ def tour_heuristic(start, stops, dist):
        reversal helps
     Return (order, cost) in the same format as tour_brute_force.
     """
-    raise NotImplementedError("Part 8: tour_heuristic")
+    if not stops:
+        return [start], 0
+
+    # 1) Nearest neighbor: keep driving to the closest stop not yet visited.
+    order = [start]
+    unvisited = list(stops)
+    while unvisited:
+        current = order[-1]
+        nearest = 0
+        for k in range(1, len(unvisited)):
+            if dist[current][unvisited[k]] < dist[current][unvisited[nearest]]:
+                nearest = k
+        order.append(unvisited.pop(nearest))
+    cost = tour_cost(order, dist)
+
+    # 2) 2-opt: reverse the segment order[i..j]; keep it if the tour gets shorter.
+    #    Repeat full passes until one pass finds no improvement.
+    improved = True
+    while improved:
+        improved = False
+        for i in range(1, len(order) - 1):
+            for j in range(i + 1, len(order)):
+                candidate = order[:i] + order[i:j + 1][::-1] + order[j + 1:]
+                candidate_cost = tour_cost(candidate, dist)
+                if candidate_cost < cost:
+                    order = candidate
+                    cost = candidate_cost
+                    improved = True
+    return order, cost
 
 
 # =====================================================================
