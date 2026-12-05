@@ -91,5 +91,5 @@ Greedy was worse because it only looks at one order at a time. 3.50 per kg looke
 ## 9. Contributions
 Each student writes 2-3 sentences on what they built and tested.
 
-- Brandon Silva: I wrote parts 1, 2, 3, and 7, which are includes the functions build_index, merge_sort, lower_bound, MinHeap, and the string matching function. I then deployed after the core.py was complete using streamlit.io. I tested the deployed streamlit app to verify the functions worked as intended.
+- Brandon Silva: I wrote parts 1, 2, 3, and 7, which include the functions build_index, merge_sort, lower_bound, MinHeap, and the string matching function. I then deployed after the core.py was complete using streamlit.io. I tested the deployed streamlit app to verify the functions worked as intended.
 - Quoc Nguyen: I wrote Parts 4, 5 and 6 (greedy_select, dp_select, bfs_reachable, dijkstra and mst_kruskal) and the two tour functions in Part 8, using Brandon's merge_sort and MinHeap inside greedy, Kruskal and Dijkstra. Besides check_project.py, I tested them on random inputs and compared the results with brute-force answers, including empty inputs, unreachable places and ties. I also ran the doubling tests and the greedy vs DP and route comparisons for the report.
