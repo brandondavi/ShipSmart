@@ -462,7 +462,19 @@ def tour_brute_force(start, stops, dist):
     (do not repeat start at the end). If stops is empty return ([start], 0).
     Target: O(n!) - only for about 9 stops or fewer.
     """
-    raise NotImplementedError("Part 8: tour_brute_force")
+    if not stops:
+        return [start], 0
+
+    best_order = None
+    best_cost = None
+    # Try every possible order of the stops and remember the cheapest tour.
+    for perm in permutations(stops):
+        order = [start] + list(perm)
+        cost = tour_cost(order, dist)
+        if best_cost is None or cost < best_cost:
+            best_order = order
+            best_cost = cost
+    return best_order, best_cost
 
 
 def tour_heuristic(start, stops, dist):
@@ -474,7 +486,35 @@ def tour_heuristic(start, stops, dist):
        reversal helps
     Return (order, cost) in the same format as tour_brute_force.
     """
-    raise NotImplementedError("Part 8: tour_heuristic")
+    if not stops:
+        return [start], 0
+
+    # 1) Nearest neighbor: keep driving to the closest stop not yet visited.
+    order = [start]
+    unvisited = list(stops)
+    while unvisited:
+        current = order[-1]
+        nearest = 0
+        for k in range(1, len(unvisited)):
+            if dist[current][unvisited[k]] < dist[current][unvisited[nearest]]:
+                nearest = k
+        order.append(unvisited.pop(nearest))
+    cost = tour_cost(order, dist)
+
+    # 2) 2-opt: reverse the segment order[i..j]; keep it if the tour gets shorter.
+    #    Repeat full passes until one pass finds no improvement.
+    improved = True
+    while improved:
+        improved = False
+        for i in range(1, len(order) - 1):
+            for j in range(i + 1, len(order)):
+                candidate = order[:i] + order[i:j + 1][::-1] + order[j + 1:]
+                candidate_cost = tour_cost(candidate, dist)
+                if candidate_cost < cost:
+                    order = candidate
+                    cost = candidate_cost
+                    improved = True
+    return order, cost
 
 
 # =====================================================================
